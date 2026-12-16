@@ -108,10 +108,9 @@ ${full('  for(int j=0;j<uBN;j++){ vec4 a=uBr[j*3], b=uBr[j*3+1]; vec3 c=(a.xyz+b
   return (gM|gB)!=0;
 }
 // Two worlds: the one that was, and the one spreading over it from behind him. Each has its colour, its ink and its word.
-${full(`uniform sampler2D uW0, uW1, uW2;
-uniform vec4 uR0, uR1, uR2;    // each print: centre, half width, half height, on the wall
-uniform vec3 uD;               // and its texels per unit
-uniform vec4 uGap;             // the name that has stepped forward out of the list: centre, half size
+${full(`uniform sampler2D uW0, uW1;
+uniform vec4 uR0, uR1;         // each print: centre, half width, half height, on the wall
+uniform vec2 uD;               // and its texels per unit
 uniform vec3 uM0, uI0, uM1, uI1;
 uniform vec4 uWipe;            // where the new one starts, how far it has got, how hard its edge still bends what it passes
 uniform float uShock, uTime;`, 'uniform vec3 uM1;')}
@@ -158,11 +157,10 @@ ${full(`  px*=max(t,1.);
   float k=smoothstep(px*1.2,-px*1.2,x), ring=exp(-x*x*5.)*uWipe.w;
   vec2 p=q-d/max(l,.01)*ring*.34;
   p.y+=uShock*sin(p.x*3.1+uTime*21.)*.05*exp(-abs(p.x)*.12)+.014*sin(p.x*1.1+uTime*1.1);
-  float names=letters(uW2,uR2,uD.z,p,px)*(1.-box(p-uGap.xy,uGap.zw,.012));
   vec3 c0=uM0*mix(vec3(1.),uM0,deep), c1=uM1*mix(vec3(1.),uM1,deep);
   c0*=tint; c1*=tint;
-  if(k<1.) c0=mix(c0,uI0,ink*max(letters(uW0,uR0,uD.x,p,px),names));
-  if(k>0.) c1=mix(c1,uI1,ink*max(letters(uW1,uR1,uD.y,p,px),names));
+  if(k<1.) c0=mix(c0,uI0,ink*letters(uW0,uR0,uD.x,p,px));
+  if(k>0.) c1=mix(c1,uI1,ink*letters(uW1,uR1,uD.y,p,px));
   vec3 c=mix(c0,c1,k)*(1.+.10*ring*sign(-x));`, '  vec3 c=uM1*mix(vec3(1.),uM1,deep)*tint;')}
   // seen through jelly the wall is half as colourful, or cola on mint would turn to mud
   return mix(c,vec3(dot(c,vec3(.3,.6,.1))),(1.-ink)*1.9);

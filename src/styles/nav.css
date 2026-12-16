@@ -1,0 +1,14 @@
+.nav { position: fixed; z-index: 5; top: 14px; left: 0; right: 0; margin: auto; width: min(950px, 100% - 2 * var(--pad)); height: 64px; padding: 0 9px 0 28px; display: flex; align-items: center; justify-content: space-between; gap: 12px; isolation: isolate; }
+.nav nav { position: relative; display: flex; isolation: isolate; }
+.nav nav a { display: block; padding: 0 17px; font-weight: 700; font-size: 18px; line-height: 46px; text-decoration: none; white-space: nowrap; border-radius: 23px; }
+.bead { --l: 0px; --r: 0px; position: absolute; z-index: -1; top: 2px; bottom: 2px; left: var(--l); width: calc(var(--r) - var(--l)); border-radius: 23px; opacity: 0; background: color-mix(in oklab, var(--jelly) 26%, transparent); }
+.logo { font: 400 29px/46px var(--fat); text-decoration: none; }
+.cta { position: relative; isolation: isolate; padding: 0 24px; font: 400 19px/46px var(--fat); color: var(--word); text-decoration: none; white-space: nowrap; border-radius: 23px; }
+
+/* with less room, the two parts that matter most stay */
+@media (max-width: 960px) { .nav nav a:nth-of-type(even) { display: none; } }
+@media (max-width: 760px) {
+  .nav { height: 58px; top: 10px; padding: 0 7px 0 22px; width: calc(100% - 24px); }
+  .nav nav { display: none; }
+  .logo { font-size: 27px; } .cta { padding: 0 20px; line-height: 44px; font-size: 18px; }
+}

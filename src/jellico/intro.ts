@@ -1,11 +1,10 @@
 // The opening: a blank page, a drop of jelly, two eyes. He bursts into a ring of agents who circle him and pour back in.
 // As the last one lands the colour floods out of him, and the page can arrive. Three seconds.
 import gsap from 'gsap';
-import { castMold } from './jelly/bake';
-import { CORE, type Look, type Stage } from './jelly/engine';
-import { moldFor } from './jelly/molds';
-import { sound } from './jelly/sound';
-import { PARADE } from './roles';
+import { CORE, type Look, type Stage } from '../jelly/engine';
+import { moldFor } from '../jelly/molds';
+import { sound } from '../jelly/sound';
+import { PARADE } from '../content/roles';
 
 /** Each piece takes one job on the way out and another on the way round. */
 const JOBS = [['Writer', 'Lawyer'], ['Designer', 'Support'], ['Coder', 'Marketer'], ['Researcher', 'Teacher'], ['Analyst', 'Founder'], ['Accountant', 'HR']];
@@ -16,7 +15,7 @@ export async function intro(stage: Stage, stop: AbortSignal) {
   const until = (what: Promise<void>) => Promise.race([what, new Promise<void>((done) => { if (stop.aborted) done(); stop.addEventListener('abort', () => done(), { once: true }); })]);
   const beat = (s: number) => new Promise<void>((done) => { if (stop.aborted) return done(); const t = gsap.delayedCall(s, done); stop.addEventListener('abort', () => { t.kill(); done(); }, { once: true }); });
   const looks = JOBS.map((pair, i) => pair.map((word): Look => { const r = PARADE.find((p) => p.word === word)!; return { id: `i${i}`, mold: moldFor(r.mold), flavour: r.flavour }; }) as [Look, Look]);
-  for (const l of looks.flat()) void castMold(l.mold); // get the shapes ready while he grows
+  void (async () => { for (const l of looks.flat()) { await stage.prepare(l.mold, l.flavour); await new Promise((on) => setTimeout(on)); } })(); // get the shapes ready while he grows
 
   // the middle of the screen is his for now
   const middle = () => { const u = stage.unit; stage.place(CORE, { x: innerWidth / 2, y: innerHeight / 2, wide: 2 * u * Math.min(0.95, (innerWidth / 2 / u) * 0.62) }); };

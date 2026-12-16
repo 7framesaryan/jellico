@@ -292,6 +292,13 @@ export const MOLDS: Record<string, Mold> = {
       { t: 'rod', a: P(0, -0.9), b: P(0.42, -0.9), r: 0.12, k: 0.04 },
     ],
   },
+  tick: {
+    work: 'hop', face: [-0.2, -0.5, 0.17],
+    parts: [
+      { t: 'rod', a: P(-0.82, 0.06), b: P(-0.22, -0.52), r: 0.31 },
+      { t: 'rod', a: P(-0.22, -0.52), b: P(0.86, 0.66), r: 0.31, k: 0.05 },
+    ],
+  },
   star: { work: 'spin', face: [0, 0.06, 0.2], parts: [{ t: 'poly', pts: star, h: 0.3, e: 0.2 }] },
   dumbbell: {
     work: 'pump', face: [0, 0, 0.17],
@@ -424,6 +431,13 @@ export const MOLDS: Record<string, Mold> = {
       { t: 'ring', p: P(0, 0.54), r: 0.3, w: 0.1, k: 0.03 },
       { t: 'rod', a: P(-1.1, -0.22, 0.3), b: P(1.1, -0.22, 0.3), r: 0.055, cut: true, k: 0.04 },
       { t: 'box', p: P(0, -0.22, 0.28), s: [0.15, 0.13, 0.08], e: 0.06, k: 0.02 },
+    ],
+  },
+  question: {
+    work: 'hop', face: [0.02, 0.8, 0.2],
+    parts: [
+      ...line(0.27, [-0.52, 0.34], [-0.42, 0.62], [-0.16, 0.79], [0.16, 0.79], [0.42, 0.62], [0.47, 0.32], [0.3, 0.08], [0.08, -0.08], [0.02, -0.28]),
+      { t: 'ball', p: P(0.02, -0.92), r: 0.31, k: 0.02 },
     ],
   },
   football: { work: 'spin', face: [0, 0.12, 0.26], parts: [{ t: 'ball', p: P(0, 0), r: 1, seams: true }] },

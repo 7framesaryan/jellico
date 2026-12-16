@@ -1,6 +1,6 @@
 // Casting: turns a mold into a block of signed distances the shader can sample,
 // fits it to Jellico's size and finds a good place for the eyes.
-import type { Mold, Part, V2, V3 } from './molds';
+import { MOLDS, type Mold, type Part, type V2, type V3 } from './molds';
 
 /** Voxels along each side of a cast. */
 export const RES = 64;
@@ -11,6 +11,8 @@ export const H = 1.3;
 export const DEEP = 0.44, SOFT = 3.2;
 
 export interface Cast {
+  /** What it was cast from. */
+  mold: Mold;
   /** Signed distance, x fastest, then y, then z. Null for his plain round self, which the shader does exactly. */
   vol: Float32Array | null;
   /** The lowest point. */
@@ -222,13 +224,18 @@ function candy(glyph: string): Field | null {
 
 // ---------------------------------------------------------------- casting
 
-export const ROUND: Cast = { vol: null, base: -1, dense: 1.45, eyes: [[-0.25, 0.12, 0.29], [0.25, 0.12, 0.29]], eyeR: 0.125 };
+export const ROUND: Cast = { mold: MOLDS.ball, vol: null, base: -1, dense: 1.45, eyes: [[-0.25, 0.12, 0.29], [0.25, 0.12, 0.29]], eyeR: 0.125 };
 const casts = new Map<string, Promise<Cast>>();
 /** One shape at a time, and only a few milliseconds of it before he gets to move again. */
 let line: Promise<unknown> = Promise.resolve(), until = 0;
 const pause = () => new Promise<void>((done) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); until = performance.now() + 5; done(); }; c.port2.postMessage(0); });
 
+/** Somebody else who can say what a shape is like, without casting it. */
+let instead: ((mold: Mold) => Promise<Cast>) | null = null;
+export const castWith = (other: typeof instead) => { instead = other; };
+
 export function castMold(mold: Mold): Promise<Cast> {
+  if (instead) return instead(mold);
   const key = mold.glyph ? `g:${mold.glyph}` : mold.parts ? `p:${JSON.stringify(mold.parts)}` : '';
   if (!key) return Promise.resolve(ROUND);
   let c = casts.get(key);
@@ -276,7 +283,7 @@ async function cast(mold: Mold): Promise<Cast> {
   }
   const ends = extent(vol);
   const face = mold.face ? findEyes(vol, [(mold.face[0] - c[0]) * f, (mold.face[1] - c[1]) * f, mold.face[2] * f]) : findEyes(vol);
-  return { vol, ...ends, ...face };
+  return { mold, vol, ...ends, ...face };
 }
 
 /** How far down it reaches, and how pale it would look. */

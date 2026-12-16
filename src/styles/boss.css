@@ -1,0 +1,24 @@
+/* How he behaves, and a question from him to try it on. */
+.boss { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: clamp(24px, 5vw, 90px); max-width: 1480px; min-height: 100svh; margin: auto; padding: 96px var(--pad) 40px; }
+.boss .room { height: min(80svh, 720px); }
+.boss .spot { left: 0; right: 0; bottom: 3%; margin: auto; width: 70%; height: 54%; }
+.wish { position: absolute; isolation: isolate; left: 50%; top: 2%; translate: -50% 0; width: min(480px, 100%); min-height: min(30%, 194px); padding: 24px 30px 22px; display: grid; grid-template-rows: 1fr auto; align-items: center; justify-items: center; gap: 16px; text-align: center; }
+.wish p { font: 400 clamp(21px, 1.9vw, 28px)/1.18 var(--fat); text-wrap: balance; animation: rise .6s cubic-bezier(.2, .8, .3, 1) both; }
+.wish div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.wish .fat { min-height: 50px; font-size: 20px; background: var(--ink); color: var(--word); }
+.wish .fat.quiet { background: color-mix(in srgb, var(--ink) 11%, transparent); color: var(--ink); padding: 0 24px; margin: 0; }
+.wish::before, .wish::after { content: ''; position: absolute; border-radius: 50%; left: 54%; top: calc(100% + 8px); width: 18px; height: 18px; background: #fff; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--jelly) 34%, transparent); }
+.wish::after { left: 51.5%; top: calc(100% + 30px); width: 10px; height: 10px; }
+.vows h2 { font-size: clamp(38px, min(5vw, 9.4svh), 74px); margin-bottom: clamp(18px, 3.6svh, 36px); }
+.vows li { position: relative; padding: 9px 0 9px 34px; }
+.vows li::before { content: ''; position: absolute; left: 0; top: 15px; width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 34% 30%, #fff 0 13%, transparent 21%), var(--jelly); }
+.vows h3 { font-size: clamp(24px, 2.1vw, 31px); line-height: 1.15; }
+.vows p { margin-top: 4px; max-width: 27em; font-size: clamp(18px, 1.45vw, 21px); text-wrap: pretty; }
+
+@media (max-width: 760px) {
+  .boss { grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 84px 20px 24px; }
+  .boss .vows { display: contents; }
+  .vows h2 { order: 0; margin: 0; text-align: center; } .boss .room { order: 1; height: 400px; } .vows ul { order: 2; }
+  .boss .spot { height: 46%; }
+  .wish { min-height: 166px; padding: 20px 20px 18px; }
+}

@@ -1,0 +1,39 @@
+/* ------------------------------------------------------------ the bar you type in, at the top and at the end */
+.press { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 8px; width: 100%; text-align: center; pointer-events: none; }
+.hint { min-height: 1.45em; font-size: 18px; font-weight: 650; }
+.hero .hint { pointer-events: none; }
+.ask { position: relative; isolation: isolate; display: flex; align-items: center; gap: 10px; height: 78px; width: min(640px, 100%); padding: 0 11px 0 30px; color: var(--word); }
+.ask:focus-within { outline: 3px solid var(--ink); outline-offset: 5px; border-radius: 39px; }
+.line { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 11px; text-align: left; }
+.ask label { flex: none; font-weight: 650; font-size: 20px; cursor: text; }
+.ask input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--word); font: 400 30px/1 var(--fat); caret-color: var(--jelly); }
+.ask input::placeholder { color: var(--word); opacity: .64; }
+.ask :focus-visible { outline: 3px solid var(--word); outline-offset: -6px; border-radius: 28px; }
+.ask input:focus-visible { outline: 0; }
+
+.fat { flex: none; display: grid; place-items: center; min-height: 56px; padding: 0 26px; border-radius: 28px; font: 400 22px/1 var(--fat); text-decoration: none; background: var(--word); color: var(--ink); transition: transform .7s var(--boing); }
+.fat.quiet { background: transparent; color: var(--word); padding: 0 12px; margin-right: -6px; }
+.fat:hover { transform: scale(1.05, .95); }
+.fat:active { transform: scale(1.12, .84); transition-duration: .08s; }
+
+/* ------------------------------------------------------------ a name under every loose piece */
+.plate { position: fixed; z-index: 3; left: 0; top: 0; min-height: 44px; padding: 0 16px; border-radius: 22px; translate: -50% 0; font: 400 20px/44px var(--fat); white-space: nowrap; color: var(--ink); will-change: transform; }
+.plate b { display: block; font-weight: 400; animation: pop .6s var(--boing) both; }
+@keyframes pop { from { scale: 0; } }
+.plate[aria-pressed=true] { background: var(--ink); color: var(--word); }
+.plate:hover:is(button):not([aria-pressed=true]) { background: color-mix(in srgb, var(--ink) 13%, transparent); }
+.plate.mate { pointer-events: none; padding: 2px 0 0; line-height: 1.1; font-size: clamp(19px, 1.9vw, 28px); text-align: center; }
+.plate.mate span { display: block; margin-top: 2px; font: 600 clamp(16px, 1.2vw, 18px)/1.3 var(--text); }
+
+@media (max-width: 1000px) {
+  .press { gap: 2px; }
+  .hint { min-height: 44px; display: grid; align-content: center; line-height: 1.25; }
+}
+@media (max-width: 760px) {
+  .ask { height: 80px; padding: 0 12px 0 27px; gap: 6px; }
+  .line { flex-direction: column; align-items: stretch; justify-content: center; gap: 0; }
+  .ask label { font-size: 16px; line-height: 20px; }
+  .ask input { flex: none; height: 34px; font-size: 26px; }
+  .fat { min-height: 56px; padding: 0 19px; font-size: 20px; }
+  .hint { font-size: 16px; }
+}

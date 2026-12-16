@@ -1,0 +1,53 @@
+/* The four colours of the flavour he is now. useTheme.ts sets them, and they flow from one to the next. */
+@property --milk { syntax: '<color>'; inherits: true; initial-value: #fff4f5; }
+@property --ink { syntax: '<color>'; inherits: true; initial-value: #57061f; }
+@property --jelly { syntax: '<color>'; inherits: true; initial-value: #ef1f52; }
+@property --word { syntax: '<color>'; inherits: true; initial-value: #fff1f3; }
+@property --raw { syntax: '<number>'; inherits: true; initial-value: 0; }
+
+:root {
+  color-scheme: light;
+  --fat: 'Bagel Fat One', system-ui, sans-serif;
+  --text: 'Figtree Variable', system-ui, sans-serif;
+  --pad: clamp(16px, 3.4vw, 48px);
+  --boing: linear(0, .009, .035 2.1%, .141, .281 6.7%, .723 12.9%, .938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, .991, .977 51%, .974 53.8%, .975 57.1%, .997 69.8%, 1.003 76.9%, 1.004 83.8%, 1);
+  --flow: .85s ease-in-out;
+  transition: --milk var(--flow), --ink var(--flow), --jelly var(--flow), --word var(--flow);
+}
+/* without a graphics card every step of that has to be painted by the processor, so there are only a few */
+:root.light { --flow: .5s steps(5); }
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+html:not(.open) { overflow: hidden; }
+html:not(.open) :is(.nav, main, footer) { visibility: hidden; }
+body { margin: 0; background: var(--milk); color: var(--ink); font: 550 19px/1.45 var(--text); overflow-x: clip; }
+h1, h2, h3, p, ul, ol { margin: 0; padding: 0; list-style: none; }
+h1, h2, h3 { font: 400 1em/1.02 var(--fat); text-wrap: balance; }
+button, input, a { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent; }
+button { border: 0; background: none; padding: 0; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 12px; }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* he is drawn on this, behind everything */
+.set { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+/* so only what can be pressed or read gets in the way of playing with him */
+main { position: relative; pointer-events: none; }
+main :is(a, button, form, h1, h2, h3, p) { pointer-events: auto; }
+
+h1 { font-size: clamp(38px, min(5.2vw, 9svh), 92px); cursor: default; }
+h2 { font-size: clamp(38px, min(5.6vw, 10svh), 92px); }
+.say { display: grid; justify-items: center; gap: clamp(9px, 1.9svh, 20px); max-width: 100%; text-align: center; }
+.sub { max-width: 35em; font-size: clamp(18px, 1.5vw, 23px); line-height: 1.4; text-wrap: balance; }
+
+/* Room for him. The .wall is where the big word is printed, the .spot is where he floats. Both are only read, never seen. */
+.room { position: relative; width: min(1360px, 100%); height: 100%; }
+.room i { position: absolute; pointer-events: none; }
+
+@media (max-width: 760px) {
+  h1, h2 { font-size: clamp(37px, 11.2vw, 60px); }
+  .sub { font-size: 17.5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; }
+}

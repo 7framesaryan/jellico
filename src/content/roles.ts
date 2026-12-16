@@ -1,8 +1,8 @@
 // What people might want their agent to be, and the shape that goes with it.
 // The list follows what agents are really built for (research, assistance, support, code, data, marketing, sales,
 // HR, finance, law, teaching) and how they are named: nearly always after the job.
-import { FLAVOUR_NAMES, type FlavourName } from './jelly/flavours';
-import { MOLDS } from './jelly/molds';
+import { FLAVOUR_NAMES, type FlavourName } from '../jelly/flavours';
+import { MOLDS } from '../jelly/molds';
 
 export interface Role {
   /** Goes on the wall. */

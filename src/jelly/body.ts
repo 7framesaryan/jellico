@@ -31,6 +31,10 @@ export class Body {
   path: Path | null = null;
   /** For a piece pulled off by hand: where it floats, seen from his place. */
   off: V3 | null = null;
+  /** How fast his place is being pushed sideways. He keeps up with that, and only wobbles when it changes. */
+  along = 0;
+  /** Just joined the row as somebody new: no need to fly there from the other end. */
+  fresh = false;
 
   yaw = new Spring(0, 1.6, 0.35); pitch = new Spring(0, 2, 0.3); roll = new Spring(0, 2.1, 0.22);
   spin = 0; twirl = 0;
@@ -59,7 +63,7 @@ export class Body {
   // derived every frame, for the shader and for picking
   m = new Float32Array(9); mi = new Float32Array(9); rot = new Float32Array(9); at: V3 = [0, 0, 0]; reach = 1; tight = 1;
 
-  constructor(readonly id: string, cast: Cast) {
+  constructor(public id: string, cast: Cast) {
     this.from = this.to = cast;
     for (let i = 0; i < BUBBLES; i++) this.newBubble(i, true);
   }
@@ -107,7 +111,7 @@ export class Body {
       const t = this.t + this.phase, bob = calm || this.held ? 0 : s, to = this.held ?? this.home, k = this.held ? 320 : 64, c = this.held ? 30 : 10.5;
       const drift: V3 = [0.024 * Math.sin(t * 0.83), 0.05 * Math.sin(t * 1.35) + 0.018 * Math.sin(t * 2.3), 0];
       for (let i = 0; i < 3; i++) {
-        let f = (to[i] + drift[i] * bob - pos[i]) * k - vel[i] * c;
+        let f = (to[i] + drift[i] * bob - pos[i]) * k - (vel[i] - (i ? 0 : this.along)) * c;
         if (this.pull) f += (this.pull.to[i] - this.pull.at[i]) * this.pull.grip * 14;
         vel[i] += f * dt; pos[i] += vel[i] * dt;
       }

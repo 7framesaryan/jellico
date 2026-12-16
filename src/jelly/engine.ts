@@ -2,8 +2,9 @@
 // changing shape, coming apart, joining. Knows nothing about React. The page tells it where on the screen
 // everybody belongs; how they get there is decided here.
 import gsap from 'gsap';
-import { castMold, RES, ROUND, type Cast } from './bake';
+import { castMold, castWith, RES, ROUND, type Cast } from './bake';
 import { Body, BUBBLES } from './body';
+import type { Flat } from './flat';
 import { BLANK, FLAVOURS, linear, soak, type FlavourName } from './flavours';
 import type { Mold, V3 } from './molds';
 import { ATLAS, BRIDGES, FS, FS_POST, FS_SMALL, MAX, STRIDE, VS, WALL } from './shader';
@@ -26,8 +27,10 @@ export interface StageEvents {
   broken(e: unknown): void;
 }
 export interface Look { id: string; mold: Mold; flavour: FlavourName }
-/** A place on the screen: its middle, and how wide whoever floats there is. `z` is how far in front of the others. */
-export interface Spot { x: number; y: number; wide: number; z?: number }
+/** A place on the screen: its middle, and how wide whoever floats there is. `z` is how far in front of the others, `push` how fast a hand is moving the place sideways. */
+export interface Spot { x: number; y: number; wide: number; z?: number; push?: number }
+/** What somebody in the row is called, by how many places to the right of him they stand. */
+export const inRow = (k: number) => (k ? `row${k}` : CORE);
 
 interface Bridge { a: Body; b: Body | null; inner: V3; tip: V3; ra: number; rb: number; k: number }
 interface Drop { pos: V3; vel: V3; far: number; turn: number; tilt: number; pace: number; size: number }
@@ -44,10 +47,15 @@ const clamp = (v: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
 /** Turn an offset in the plane of the screen. */
 const swing = (o: V3, a: number, k = 1): V3 => [(o[0] * Math.cos(a) - o[1] * Math.sin(a)) * k, (o[0] * Math.sin(a) + o[1] * Math.cos(a)) * k, o[2] * k];
 
+/** How big the loose drops are, next to him. */
+const DROPS = [0.085, 0.05, 0.065, 0.036, 0.045];
 const TAN = 0.3153;                       // half the view angle, upright
 const DIST = 7.4;                         // how far away we stand
 const LAMP = unit([-0.46, 0.8, -0.34]);   // high, behind and to the left, so the light comes through him towards you
 const easeOut = gsap.parseEase('back.out(1.35)'), easeIn = gsap.parseEase('back.in(1.1)'), easeInOut = gsap.parseEase('back.inOut(1.15)');
+
+/** Graphics "cards" that are really the processor. They can show him, but not move him. */
+const PRETEND = /swiftshader|llvmpipe|softpipe|software|basic render|warp/i;
 
 export class Stage {
   readonly bodies: Body[] = [];
@@ -63,27 +71,36 @@ export class Stage {
   private slots: (Cast | null)[] = Array(ATLAS[0] * ATLAS[1] * ATLAS[2]).fill(null); private used: number[] = this.slots.map(() => 0); private clock = 0;
   private bridges: Bridge[] = []; private drops: Drop[] = []; private ripples: Ripple[] = []; private shock = 0;
   private eye: V3 = [0, 0, DIST]; private rt: V3 = [1, 0, 0]; private up: V3 = [0, 1, 0]; private fw: V3 = [0, 0, -1];
-  private w = 1; private h = 1; private quality = 1; private undrawn = 99; private slow = 0; private fast = 0; private frames = 0; private ceiling = 1; private raised = false; private acc = 0; private time = 0;
+  private w = 1; private h = 1; private undrawn = 99; private frames = 0; private spent = 0; private late = 0; private before = 0; private vain = 0; private cap = 0; private ceiling = 1; private raised = false; private started = performance.now(); private acc = 0; private time = 0;
   private ptr = { x: 0.5, y: 0.45, seen: -9, lx: 0.5, ly: 0.5 };
   private grab: Grab | null = null; private press = { at: [0, 0, 0] as V3, r: 0, depth: 0, n: [0, 0, 1] as V3 };
-  private spots = new Map<string, Spot>(); private tags = new Map<string, HTMLElement>(); private tweens = new Map<string, gsap.core.Timeline>();
+  private spots = new Map<string, Spot>(); private tags = new Map<string, HTMLElement>(); private tweens = new Map<Body, gsap.core.Timeline>();
   private gaze: 'pointer' | 'prompt' | Body | [number, number] = 'pointer'; private glance = { t: 0, x: 0, y: 0 };
   /** The light he stands in. */
   private milk: V3 = linear(BLANK);
-  private leaving = new Set<string>(); private act = 0; private asked = new Map<string, number>();
+  private leaving = new Map<Body, Promise<void>>(); private act = 0; private asked = new WeakMap<Body, number>();
+  /** How much of him stays behind when he comes apart, and into how many. */
+  private kept = 1; private sent = 1;
   private off: (() => void)[] = []; private lost = false; private touched = -9; private rolled = -9;
   calm = false;
+  /** How long changes take, next to the opening. The page sets it higher, so there is time to watch them. */
+  tempo = 1;
   /** While he is busy performing, hands off. */
   locked = false;
   /** Where loose pieces and drops may float, in pixels. */
   yard = { left: 0, top: 0, right: 1, bottom: 9e3 };
 
-  constructor(private canvas: HTMLCanvasElement, private on: StageEvents) {
+  /** Find out what this PC can do, and build the stage that suits it. Add ?light to the address to see the one for PCs without a graphics card. */
+  static async open(canvas: HTMLCanvasElement, on: StageEvents) {
+    const light = new URLSearchParams(location.search).has('light'), gl = light ? null : canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true });
+    const info = gl?.getExtension('WEBGL_debug_renderer_info'), card = info ? String(gl!.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+    if (gl && !PRETEND.test(card)) return new Stage(canvas, on, gl, null, /intel|mali|adreno|powervr/i.test(card) ? 0.7 : 1);
+    return new Stage(canvas, on, null, new (await import('./flat')).Flat(canvas));
+  }
+
+  constructor(private canvas: HTMLCanvasElement, private on: StageEvents, gl: WebGL2RenderingContext | null, private flat: Flat | null = null, private quality = 1) {
     this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
-    if (!gl) throw new Error('no-webgl');
-    this.gl = gl;
-    this.build();
+    if (gl) { this.gl = gl; this.build(); } else this.lighten(flat!);
     const core = new Body(CORE, ROUND);
     this.paint(core, 'strawberry');
     this.bodies.push(core);
@@ -92,6 +109,8 @@ export class Stage {
     gsap.ticker.add(this.frame);
   }
 
+  /** Coming apart and coming home are slowed down too, but not as much: they have a long way to go. */
+  private get easy() { return 1 + (this.tempo - 1) * 0.5; }
   get core() { return this.bodies[0]; }
   get helpers() { return this.bodies.length - 1; }
   /** Seconds since anybody last touched him. */
@@ -100,9 +119,28 @@ export class Stage {
 
   destroy() {
     gsap.ticker.remove(this.frame);
-    this.off.forEach((f) => f()); this.wall.destroy();
+    this.off.forEach((f) => f()); this.wall.destroy(); if (this.flat) { this.flat.destroy(); castWith(null); }
     for (const t of this.tweens.values()) t.kill();
     gsap.killTweensOf([...this.bodies, ...this.bridges, ...this.drops, this.press, this.milk]);
+  }
+
+  // ================================================================ without a graphics card
+
+  /** From here on he is put together from pictures. */
+  private lighten(flat: Flat) {
+    document.documentElement.classList.add('light'); this.flat = flat; castWith((m) => flat.cast(m)); this.coming = null;
+    if (this.wall) this.wall.leave(this.w / this.h < 0.8); else this.wall = new Wall(null);
+    void Promise.all([flat.ready(ROUND.mold, 'strawberry'), ...this.bodies.map((b) => flat.ready(b.to.mold, b.flavour))]).then(() => { this.wakes(); this.fills(); });
+  }
+  /** The card turns out not to be up to it, or has gone. Change over while he is moving. */
+  private switching = false;
+  private async giveUp(why: string) {
+    if (this.flat || this.switching) return; this.switching = true;
+    try {
+      const { Flat } = await import('./flat'); console.info(`Jellico: drawn the light way from now on (${why}).`);
+      const gl = this.gl; this.lost = false; this.quality = this.ceiling = 1; this.lighten(new Flat(this.canvas)); this.resize();
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+    } catch (e) { this.lost = true; this.on.broken(e); }
   }
 
   // ================================================================ GL
@@ -115,7 +153,8 @@ export class Stage {
     const use = (p: WebGLProgram) => { this.main = finish(gl, p); gl.uniformBlockBinding(p, gl.getUniformBlockIndex(p, 'Jelly'), 0); this.wakes(); };
     this.main = null; this.post = finish(gl, post);
     this.coming = () => {
-      if (!small || there(full)) { this.coming = null; use(full); if (small) gl.deleteProgram(small); this.frames = this.slow = this.fast = 0; this.fills(); }
+      if (!small || there(full)) { this.coming = null; use(full); if (small) gl.deleteProgram(small); this.frames = this.spent = 0; this.fills(); }
+      else if (performance.now() - this.started > 9000) void this.giveUp('its picture took too long to build');
       else if (!this.main && there(small)) use(small);
     };
     gl.bindVertexArray(gl.createVertexArray());
@@ -138,7 +177,7 @@ export class Stage {
   }
 
   private slotOf(c: Cast) {
-    if (!c.vol) return -1;
+    if (!c.vol || this.flat) return -1;
     let s = this.slots.indexOf(c);
     if (s < 0) {
       const busy = new Set(this.bodies.flatMap((b) => [b.fromSlot, b.toSlot]));
@@ -156,10 +195,14 @@ export class Stage {
   private resize = () => {
     const r = this.canvas.getBoundingClientRect();
     this.w = Math.max(1, r.width); this.h = Math.max(1, r.height);
+    if (this.flat) { this.flat.resize(this.w, this.h, Math.min(devicePixelRatio || 1, 1.5) * this.quality); this.wall.most = Math.max(900, Math.min(1500, Math.ceil(this.w / 300) * 300)); return; }
     let k = Math.min(devicePixelRatio || 1, 2) * this.quality;
     const most = 2.9e6; if (this.w * this.h * k * k > most) k = Math.sqrt(most / (this.w * this.h));
     const W = Math.max(2, Math.round(this.w * k)), Hh = Math.max(2, Math.round(this.h * k));
     if (this.canvas.width !== W || this.canvas.height !== Hh) { this.canvas.width = W; this.canvas.height = Hh; }
+    // in steps, so that a window being dragged larger does not have every word printed anew
+    const fine = Math.min(devicePixelRatio || 1, 2, Math.sqrt(most / (this.w * this.h)));
+    this.wall.most = Math.min(2200, Math.max(900, Math.ceil((Math.min(this.w, 1360) * fine * 1.04) / 300) * 300));
     const gl = this.gl;
     gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, this.target);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, W, Hh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
@@ -180,7 +223,11 @@ export class Stage {
   private settleSpots() {
     for (const b of this.bodies) {
       const s = this.spots.get(b.id), core = this.core;
-      if (s) { b.home = this.world(s.x, s.y, s.z ?? 0); b.size = (s.wide / 2 / this.unit) * (1 - (s.z ?? 0) / DIST); }
+      if (s) {
+        const far = (DIST - (s.z ?? 0)) / DIST / this.unit;
+        b.home = this.world(s.x, s.y, s.z ?? 0); b.size = (s.wide / 2) * far; b.along = (s.push ?? 0) * far;
+        if (b.fresh) { b.fresh = false; b.path = null; b.pos = [...b.home]; b.vel = [0, 0, 0]; }
+      }
       else if (b.off) { b.home = [core.home[0] + b.off[0], core.home[1] + b.off[1], b.off[2]]; b.size = core.size; }
     }
   }
@@ -190,12 +237,13 @@ export class Stage {
   /** A new theme: the colour of everything behind him, and the word on it. */
   theme(flavour: FlavourName, text: string, where: Where) {
     const m = linear(FLAVOURS[flavour].milk), k = (DIST + WALL) / DIST, [x, y] = this.core.at, hw = (this.w / 2 / this.unit) * k, hh = (this.h / 2 / this.unit) * k;
-    gsap.to(this.milk, { 0: m[0], 1: m[1], 2: m[2], duration: this.calm ? 0 : 0.7, ease: 'sine.inOut', overwrite: true });
-    this.wall.turn(flavour, text, where, this.w / this.h < 0.8, [x * k, y * k], (Math.hypot(hw + Math.abs(x * k), hh + Math.abs(y * k)) + 0.4) * 1.1, this.calm);
+    gsap.to(this.milk, { 0: m[0], 1: m[1], 2: m[2], duration: this.calm ? 0 : 0.7 * this.tempo, ease: 'sine.inOut', overwrite: true });
+    this.wall.turn(flavour, text, where, this.w / this.h < 0.8, [x * k, y * k], (Math.hypot(hw + Math.abs(x * k), hh + Math.abs(y * k)) + 0.4) * 1.1, this.calm, this.tempo);
   }
   /** Have a word printed before it is needed. */
   ready(text: string) { this.wall.print(text, this.w / this.h < 0.8); }
-  list(...args: Parameters<Wall['list']>) { this.wall.list(...args); }
+  /** Have a shape made before it is needed. */
+  async prepare(mold: Mold, flavour: FlavourName) { await (this.flat ? this.flat.ready(mold, flavour) : castMold(mold)); }
 
   private aimCamera() {
     const live = this.calm ? 0 : 1, yaw = (this.ptr.lx - 0.5) * 0.11 * live, pitch = (this.ptr.ly - 0.5) * 0.06 * live;
@@ -234,8 +282,9 @@ export class Stage {
     const ro = new ResizeObserver(() => this.resize()); ro.observe(c); this.off.push(() => ro.disconnect());
     bind(window, 'pointermove', this.move, { passive: true });
     bind(c, 'pointerdown', this.down); bind(window, 'pointerup', this.lift); bind(window, 'pointercancel', this.lift);
-    bind(c, 'webglcontextlost', (e: Event) => { e.preventDefault(); this.lost = true; });
+    bind(c, 'webglcontextlost', (e: Event) => { if (this.flat) return; e.preventDefault(); this.lost = true; setTimeout(() => { if (this.lost) void this.giveUp('the card went away'); }, 3000); });
     bind(c, 'webglcontextrestored', () => {
+      if (this.flat) return;
       this.build(); this.resize(); this.lost = false;
       for (const b of this.bodies) { b.fromSlot = this.slotOf(b.from); b.toSlot = this.slotOf(b.to); }
       dispatchEvent(new Event('jellico:again'));
@@ -255,9 +304,10 @@ export class Stage {
       g.to = to; g.moved = Math.max(g.moved, Math.hypot(x - g.x, y - g.y));
       return;
     }
-    if (e.target !== this.canvas || e.pointerType === 'touch' || this.locked) return;
+    const bare = e.target === this.canvas;
+    if (!(bare || (e.target as Element).closest?.('[data-clear]')) || e.pointerType === 'touch' || this.locked) return;
     const hit = this.pick(x, y), speed = Math.hypot(dx, dy);
-    this.canvas.style.cursor = hit ? 'grab' : '';
+    if (bare) this.canvas.style.cursor = hit ? 'grab' : '';
     // brushing past sets him trembling, and drifting a little
     if (hit && speed > 5) { const k = Math.min(speed, 40) / speed; hit.body.knock(hit.body.toRound(hit.at), [dx * k * 0.008, -dy * k * 0.008, -0.03], 0.6); hit.body.vel[0] += dx * k * 0.004; hit.body.vel[1] -= dy * k * 0.004; }
   };
@@ -267,7 +317,7 @@ export class Stage {
     const [x, y] = this.at(e); this.ptr.x = x / this.w; this.ptr.y = y / this.h; this.ptr.seen = this.time;
     const hit = this.pick(x, y);
     sound.wake();
-    if (!hit || hit.body.path || this.leaving.has(hit.body.id)) return;
+    if (!hit || hit.body.path || this.leaving.has(hit.body)) return;
     this.touched = this.time;
     e.preventDefault();
     this.canvas.setPointerCapture(e.pointerId); this.canvas.style.cursor = 'grabbing';
@@ -352,7 +402,7 @@ export class Stage {
 
   /** Loose pieces push each other aside, and stay where they can be seen. */
   private jostle(dt: number) {
-    const core = this.core, out = this.bodies.filter((b) => b.off && !b.held && !this.leaving.has(b.id)); if (!out.length) return;
+    const core = this.core, out = this.bodies.filter((b) => b.off && !b.held && !this.leaving.has(b)); if (!out.length) return;
     const { left, top, right, bottom } = this.yard, [x0, y1] = this.world(left, top, 0.55), [x1, y0] = this.world(right, bottom, 0.55), k = Math.min(1, dt * 5);
     for (const b of out) {
       for (const o of [core, ...out]) if (o !== b) {
@@ -397,7 +447,7 @@ export class Stage {
   private bit(n: number) { return n <= 2 ? 0.54 : n === 3 ? 0.5 : n === 4 ? 0.46 : 0.42; }
   /** What he gives away in pieces he is missing himself. */
   private share(duration = 0.7) {
-    const loose = this.bodies.filter((b) => b.off && !this.leaving.has(b.id)), size = this.bit(loose.length);
+    const loose = this.bodies.filter((b) => b.off && !this.leaving.has(b)), size = this.bit(loose.length);
     gsap.to(this.core, { part: Math.cbrt(Math.max(1 - 0.8 * loose.length * size ** 3, 0.3)), duration, ease: 'back.out(1.8)', overwrite: 'auto' });
     for (const b of loose) gsap.to(b, { part: size, duration, ease: 'back.out(1.8)', overwrite: 'auto' });
   }
@@ -405,25 +455,27 @@ export class Stage {
   /** Change one body's shape, and its flavour with it. */
   async become(id: string, mold: Mold, flavour?: FlavourName) {
     // some shapes take longer to make than others: whatever was asked for last is what he becomes
-    const b = this.find(id), turn = (this.asked.get(id) ?? 0) + 1; this.asked.set(id, turn);
+    const b = this.find(id); if (!b) return;
+    const turn = (this.asked.get(b) ?? 0) + 1; this.asked.set(b, turn);
     const c = await castMold(mold);
-    if (!b || !this.bodies.includes(b) || this.asked.get(id) !== turn) return;
-    if (flavour) this.paint(b, flavour, this.calm ? 0 : 0.3);
+    if (!this.bodies.includes(b) || this.asked.get(b) !== turn) return;
+    if (flavour) this.paint(b, flavour, this.calm ? 0 : 0.3 * this.tempo);
     b.work = mold.work ?? 'hop';
     if (b.to === c) return;
-    this.tweens.get(id)?.kill();
+    this.tweens.get(b)?.kill();
     if (b.morph > 0.5) { b.from = b.to; b.fromSlot = b.toSlot; }
     b.to = c; b.toSlot = this.slotOf(c); b.morph = 0;
     if (this.calm) { b.morph = 1; b.round = 0; b.twirl = 0; return; }
     const t = gsap.timeline({ onComplete: () => { b.from = c; b.fromSlot = b.toSlot; b.morph = 1; b.twirl = 0; } });
-    this.tweens.set(id, t);
+    this.tweens.set(b, t);
     // he gathers himself into a ball, turns once on the spot, and opens out as something else
     t.to(b, { round: 0.92, duration: 0.22, ease: 'power2.in' })
       .call(() => { b.squash(b.scale > 0.7 ? 2.4 : 1.8); sound.morph(b.scale); }, [], 0.1)
       .fromTo(b, { twirl: 0 }, { twirl: Math.PI * 2, duration: 0.8, ease: 'power2.inOut' }, 0)
       .to(b, { morph: 1, duration: 0.2, ease: 'none' }, 0.18)
       .to(b, { round: 0, duration: 0.95, ease: 'elastic.out(1.05,0.42)' }, 0.32)
-      .call(() => { b.squash(-2.2); b.shiver(1); }, [], 0.34);
+      .call(() => { b.squash(-2.2); b.shiver(1); }, [], 0.34)
+      .timeScale(1 / this.tempo);
     await t.then();
   }
 
@@ -500,34 +552,59 @@ export class Stage {
     });
   }
 
-  /** He comes apart into a team. Each flies out in an arc to its own place and becomes what it has to be. */
-  async split(looks: Look[]) {
-    const core = this.core, act = this.act;
-    looks = looks.filter((l) => !this.find(l.id)).slice(0, MAX_HELPERS - this.helpers);
+  /** He comes apart. Each flies out in an arc to its own place and becomes what it has to be. `keep` is how big he still is himself. */
+  async split(looks: Look[], keep: number) {
+    const core = this.core, act = this.act, easy = this.easy;
+    looks = looks.filter((l) => !this.find(l.id)).slice(0, MAX_HELPERS - this.helpers); this.kept = keep; this.sent = looks.length;
     await Promise.all(looks.map((l) => castMold(l.mold)));
     if (act !== this.act) return;
-    if (this.calm) { for (const l of looks) { const b = this.spawn(l.id, [...core.at], 1); b.pos = [...b.home]; void this.become(l.id, l.mold, l.flavour); } gsap.set(core, { part: 0.74 }); return; }
-    sound.rumble(0.3); core.squash(2.4); gsap.to(core, { part: 1.06, duration: 0.24, ease: 'power1.in', overwrite: 'auto' });
-    for (let i = 0; i < 3; i++) { core.shiver(1.6 + i * 0.6); await wait(80); }
+    if (this.calm) { for (const l of looks) { const b = this.spawn(l.id, [...core.at], 1); b.pos = [...b.home]; void this.become(l.id, l.mold, l.flavour); } gsap.set(core, { part: keep }); return; }
+    sound.rumble(0.3); core.squash(2.4); gsap.to(core, { part: 1.06, duration: 0.24 * easy, ease: 'power1.in', overwrite: 'auto' });
+    for (let i = 0; i < 3; i++) { core.shiver(1.6 + i * 0.6); await wait(80 * easy); }
     if (act !== this.act) return;
-    gsap.to(core, { part: 0.74, duration: 0.7, ease: 'back.out(2)', overwrite: 'auto' });
+    gsap.to(core, { part: keep, duration: 0.7 * easy, ease: 'back.out(2)', overwrite: 'auto' });
     await Promise.all(looks.map(async (l, i) => {
-      await wait(i * 85); if (act !== this.act) return;
-      const b = this.spawn(l.id, [...core.at], 0.3), end = 0.95;
-      this.strand(core, b, core.scale * 0.3, b.size * 0.5, 0.42); sound.pop(b.size);
+      await wait(i * 85 * easy); if (act !== this.act) return;
+      const b = this.spawn(l.id, [...core.at], 0.3), end = 0.95 * easy;
+      this.strand(core, b, core.scale * 0.3, b.size * 0.5, 0.42 * easy); sound.pop(b.size);
       const o = sub(b.home, core.pos), l0 = len(o) || 1; core.knock([o[0] / l0, o[1] / l0, 0.3], [(-o[0] / l0) * 0.9, (-o[1] / l0) * 0.9, -0.6]);
-      gsap.to(b, { part: 1, duration: 0.6, ease: 'back.out(1.5)' });
-      gsap.delayedCall(0.2, () => void this.become(l.id, l.mold, l.flavour));
+      gsap.to(b, { part: 1, duration: 0.6 * easy, ease: 'back.out(1.5)' });
+      gsap.delayedCall(0.2 * easy, () => void this.become(l.id, l.mold, l.flavour));
       await b.fly(end, (t) => { const u = t / end, e = easeOut(u), p = swing(sub(b.home, core.pos), 1.15 * (1 - u) ** 2, e); p[2] = (b.home[2] - core.pos[2]) * e + 0.5 * Math.sin(Math.PI * u); return add(core.pos, p); });
     }));
   }
 
+  /**
+   * The row moves on by one. Everybody takes over the next place along, so whoever stood beside him is him from now on,
+   * and whoever fell off one end joins the other end as somebody new. Called half way between two places, nothing is seen to jump.
+   */
+  shift(way: 1 | -1, sides: number, fresh: Omit<Look, 'id'>) {
+    const row = Array.from({ length: 2 * sides + 1 }, (_, i) => this.find(inRow(i - sides)));
+    if (!row[sides + way]) return false; // nobody there to take over
+    const last = row[way > 0 ? 0 : 2 * sides];
+    row.forEach((b, i) => { if (b) b.id = inRow(b === last ? way * sides : i - sides - way); });
+    const c = this.find(CORE)!; this.bodies.splice(this.bodies.indexOf(c), 1); this.bodies.unshift(c);
+    if (!last || last === c || this.leaving.has(last)) return true;
+    const turn = (this.asked.get(last) ?? 0) + 1; this.asked.set(last, turn); last.fresh = true;
+    void castMold(fresh.mold).then((k) => {
+      if (this.asked.get(last) !== turn) return;
+      this.tweens.get(last)?.kill(); last.from = last.to = k; last.fromSlot = last.toSlot = this.slotOf(k); last.morph = 1; last.round = last.twirl = 0; last.work = fresh.mold.work ?? 'hop';
+    });
+    this.paint(last, fresh.flavour);
+    return true;
+  }
+
   /** A piece comes home in a curve and melts into him. */
-  async absorb(id: string) {
-    const b = this.find(id), core = this.core; if (!b || b === core || this.leaving.has(id)) return;
-    this.leaving.add(id); b.busy = 0; b.held = null; b.pull = null;
+  absorb(who: string | Body) {
+    const b = typeof who === 'string' ? this.find(who) : who; if (!b || b === this.core) return Promise.resolve();
+    const under = this.leaving.get(b); if (under) return under; // on the way already: whoever asks again waits for the same
+    const way = this.comeHome(b); if (this.bodies.includes(b)) this.leaving.set(b, way);
+    return way;
+  }
+  private async comeHome(b: Body) {
+    const core = this.core; b.busy = 0; b.held = null; b.pull = null;
     if (!this.calm) {
-      const o = sub(b.pos, core.pos), end = 0.5 + Math.min(0.35, len(o) * 0.09), part = b.part;
+      const o = sub(b.pos, core.pos), end = (0.5 + Math.min(0.35, len(o) * 0.09)) * this.easy, part = b.part;
       gsap.to(b, { goo: 0.34 * Math.min(1, core.scale), duration: end * 0.5, delay: end * 0.4 });
       gsap.to(b, { part: part * 0.5, duration: end * 0.4, delay: end * 0.6, ease: 'power1.in', overwrite: 'auto' });
       await b.fly(end, (t) => { const u = t / end, p = swing(o, -1.5 * u * u, 1 - easeIn(u)); p[1] *= 1 - 0.55 * Math.sin(Math.PI * u); return add(core.pos, p); });
@@ -537,19 +614,19 @@ export class Stage {
     this.remove(b);
   }
   private remove(b: Body, settle = true) {
-    gsap.killTweensOf(b); this.tweens.get(b.id)?.kill(); this.tweens.delete(b.id); this.leaving.delete(b.id); this.asked.delete(b.id);
+    gsap.killTweensOf(b); this.tweens.get(b)?.kill(); this.tweens.delete(b); this.leaving.delete(b); this.asked.delete(b);
     for (const n of this.bridges.filter((q) => q.a === b || q.b === b)) this.snap(n);
     if (this.grab?.body === b) this.grab = null;
     if (this.gaze === b) this.gaze = 'pointer';
     const i = this.bodies.indexOf(b); if (i > 0) this.bodies.splice(i, 1);
     if (!settle) return;
-    const left = this.bodies.slice(1).filter((o) => !this.leaving.has(o.id));
-    if (left.some((o) => o.off) || !left.length) this.share(0.5); else gsap.to(this.core, { part: 0.74 + 0.26 * (1 - left.length / 4), duration: 0.4, ease: 'back.out(2.4)', overwrite: 'auto' });
+    const left = this.bodies.slice(1).filter((o) => !this.leaving.has(o));
+    if (left.some((o) => o.off) || !left.length) this.share(0.5); else gsap.to(this.core, { part: this.kept + (1 - this.kept) * (1 - left.length / this.sent), duration: 0.4, ease: 'back.out(2.4)', overwrite: 'auto' });
   }
 
   /** Everyone comes home. */
   async gather() {
-    await Promise.all(this.bodies.slice(1).map(async ({ id }, i) => { await wait(this.calm ? 0 : i * 75); await this.absorb(id); }));
+    await Promise.all(this.bodies.slice(1).map(async (b, i) => { await wait(this.calm ? 0 : i * 75 * this.easy); await this.absorb(b); }));
     if (!this.helpers) gsap.to(this.core, { part: 1, duration: this.calm ? 0 : 0.5, ease: 'back.out(2)', overwrite: 'auto' });
   }
   /** Stop coming apart: nobody else sets off, and those on their way hang where they are. */
@@ -562,7 +639,7 @@ export class Stage {
   }
   /** Drop everything and stand ready, for when there is no opening or it is cut short. */
   rest() {
-    const c = this.core; this.act++; this.asked.clear(); gsap.killTweensOf([c, ...this.drops]); this.tweens.get(CORE)?.kill();
+    const c = this.core; this.act++; this.asked = new WeakMap(); gsap.killTweensOf([c, ...this.drops]); this.tweens.get(c)?.kill();
     for (const b of this.bodies.slice(1)) this.remove(b, false);
     c.from = c.to = ROUND; c.fromSlot = c.toSlot = -1; c.morph = 1; c.round = c.twirl = 0; c.path = null; this.paint(c, 'strawberry'); c.open = 1; c.part = 1; this.gaze = 'pointer';
     this.settleSpots(); c.pos = [...c.home]; c.vel = [0, 0, 0];
@@ -573,7 +650,7 @@ export class Stage {
   cheer(id = CORE) {
     const b = this.find(id); if (!b) return;
     gsap.to(b, { happy: 1, duration: 0.15 }); gsap.to(b, { happy: 0, duration: 0.25, delay: 1.9 }); sound.done();
-    if (!this.calm) { this.hopUp(id); gsap.fromTo(b, { twirl: 0 }, { twirl: Math.PI * 2, duration: 0.9, ease: 'power2.inOut', onComplete: () => { b.twirl = 0; } }); }
+    if (!this.calm) { this.hopUp(id); gsap.fromTo(b, { twirl: 0 }, { twirl: Math.PI * 2, duration: 0.9 * this.easy, ease: 'power2.inOut', onComplete: () => { b.twirl = 0; } }); }
   }
   /** A keystroke in the prompt. */
   tick() { const b = this.core; b.knock([(Math.random() - 0.5) * 0.6, -0.5, 0.7], [(Math.random() - 0.5) * 0.35, 0.4, 0.1], 0.7); sound.type(); }
@@ -590,7 +667,7 @@ export class Stage {
     if (this.lost) return;
     const dt = Math.min(ms / 1000, 0.05);
     this.time += dt;
-    if (this.coming) try { this.coming(); } catch (e) { this.lost = true; return this.on.broken(e); }
+    if (this.coming) try { this.coming(); } catch (e) { console.error(e); this.coming = null; this.lost = true; void this.giveUp('the card could not build him'); return; }
     else this.pace(ms);
     this.on.frame?.(); this.settleSpots();
     const k = Math.min(1, dt * 3.2); this.ptr.lx += (this.ptr.x - this.ptr.lx) * k; this.ptr.ly += (this.ptr.y - this.ptr.ly) * k;
@@ -634,12 +711,19 @@ export class Stage {
 
   /** Draw fewer pixels when the machine cannot keep up, and try more again once it can. */
   private pace(ms: number) {
-    if (ms > 250 || document.visibilityState !== 'visible') return;
-    this.frames++; if (ms > 22) this.slow++; if (ms < 13) this.fast++;
-    if (this.frames < 48) return;
-    const { slow, fast } = this; this.frames = this.slow = this.fast = 0;
-    if (slow > 30 && this.quality > 0.42) { if (this.raised) this.ceiling = this.quality * 0.9; this.quality *= 0.82; this.raised = false; this.resize(); }
-    else if (fast > 44 && this.quality < this.ceiling) { this.quality = Math.min(this.ceiling, this.quality * 1.12); this.raised = true; this.resize(); }
+    if (document.visibilityState === 'hidden') { this.frames = this.spent = 0; return; }
+    // looked at twice a second, so a slow PC is not slow for long
+    this.frames++; this.spent += Math.min(ms, 400); if (this.frames < 4 || this.spent < 500) return;
+    const each = this.spent / this.frames, least = this.flat ? 0.6 : 0.38; this.frames = this.spent = 0;
+    if (this.cap && each < this.cap * 1.15) return;
+    if (each > 21 && this.quality > least) {
+      // when fewer pixels make no difference, it is the browser that holds back, to save the battery: then he may as well look his best
+      this.vain = this.before && each > this.before * 0.9 && each < 36 ? this.vain + 1 : 0; this.before = each;
+      if (this.vain === 2) { this.cap = each; this.vain = this.before = 0; this.quality = this.ceiling; this.resize(); return; }
+      if (this.raised) this.ceiling = this.quality * 0.9;
+      this.quality = Math.max(least, this.quality * clamp(Math.sqrt(16 / each), 0.55, 0.9)); this.raised = false; this.late = 0; this.resize();
+    } else if (each > 40 && !this.flat) { if (++this.late >= 3) void this.giveUp(`${Math.round(1000 / each)} frames a second`); }
+    else { this.late = 0; if (each < 17.6 && this.quality < this.ceiling) { this.quality = Math.min(this.ceiling, this.quality * 1.12); this.raised = true; this.resize(); } }
   }
 
   private lookAbout(dt: number) {
@@ -678,7 +762,19 @@ export class Stage {
     }
   }
 
+  /** The same scene, from pictures. */
+  private sketch(flat: Flat) {
+    const s = this.core.scale;
+    flat.draw({
+      bodies: this.bodies, wall: this.wall, far: (this.unit * DIST) / (DIST + WALL),
+      see: (p) => [...this.project(p), (this.unit * DIST) / (DIST - p[2])],
+      strands: this.bridges.map((t) => ({ from: t.b ? t.a.at : t.inner, to: t.b ? t.b.at : t.tip, ra: t.ra, rb: t.rb, flavour: t.a.flavour })),
+      drops: this.drops.map((d, i) => ({ pos: d.pos, r: d.size * s * DROPS[i] })).filter((d) => d.r > 0.004),
+    });
+  }
+
   private draw() {
+    if (this.flat) return this.sketch(this.flat);
     const gl = this.gl, W = this.canvas.width, Hh = this.canvas.height, s = this.core.scale;
     if (!this.main) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.clearColor(...(this.milk.map((v) => v ** (1 / 2.2)) as V3), 1); gl.clear(gl.COLOR_BUFFER_BIT); return; }
     const { p, u } = this.main;
@@ -689,7 +785,7 @@ export class Stage {
     // strands and drops are the same thing to the picture. A thin one is given more colour, or it would look like water.
     const br = new Float32Array(BRIDGES * 12), size = (b: Body) => b.scale; let n = 0;
     for (const t of this.bridges.slice(0, BRIDGES)) br.set([...(t.b ? t.a.at : t.inner), t.ra, ...(t.b ? t.b.at : t.tip), t.rb, t.k, this.bodies.indexOf(t.a), this.bodies.indexOf(t.b ?? t.a), clamp((0.36 * size(t.a)) / Math.max(t.ra, 0.04), 1, 5)], n++ * 12);
-    for (const [i, d] of this.drops.entries()) { const r = d.size * s * [0.085, 0.05, 0.065, 0.036, 0.045][i]; if (r > 0.004 && n < BRIDGES) br.set([...d.pos, r, ...d.pos, r, 0.07 * s, 0, 0, clamp((0.42 * s) / r, 1, 11)], n++ * 12); }
+    for (const [i, d] of this.drops.entries()) { const r = d.size * s * DROPS[i]; if (r > 0.004 && n < BRIDGES) br.set([...d.pos, r, ...d.pos, r, 0.07 * s, 0, 0, clamp((0.42 * s) / r, 1, 11)], n++ * 12); }
     const t = this.press, dent = add(t.at, t.n, t.r - t.depth), rp = new Float32Array(16), ra = new Float32Array(4); this.ripples.forEach((r, i) => { rp.set([...r.at, r.t], i * 4); ra[i] = r.amp; });
 
     gl.useProgram(p);

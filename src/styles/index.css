@@ -1,0 +1,12 @@
+/* One file per part of the page. The order matters: later ones build on earlier ones. */
+@import './base.css';
+@import './skin.css';
+@import './controls.css';
+@import './nav.css';
+@import './hero.css';
+@import './who.css';
+@import './day.css';
+@import './team.css';
+@import './boss.css';
+@import './questions.css';
+@import './get.css';

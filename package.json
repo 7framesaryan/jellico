@@ -4,6 +4,8 @@
   "version": "0.1.0",
   "type": "module",
   "description": "The landing page for Jellico, one AI agent made of jelly who turns into whoever you need.",
+  "author": "7frames_aryan",
+  "license": "UNLICENSED",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
@@ -24,7 +26,6 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "typescript": "^7.0.2",
-    "vite": "^8.4.4",
-    "vite-plugin-singlefile": "^2.3.4"
+    "vite": "^8.4.4"
   }
 }

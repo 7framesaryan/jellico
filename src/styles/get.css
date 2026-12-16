@@ -1,0 +1,19 @@
+.get { height: calc(100svh - 138px); min-height: 560px; margin-top: 6svh; padding-bottom: 8px; }
+.address { font-weight: 750; white-space: nowrap; user-select: text; -webkit-user-select: text; }
+.address button { min-width: 64px; padding: 10px 6px; margin: -10px -6px -10px 0; text-align: left; text-decoration: underline; text-underline-offset: .18em; text-decoration-thickness: 2px; }
+#want { font-size: 27px; }
+
+footer { position: relative; display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 138px; padding: 8px var(--pad) 18px; text-align: center; font-size: 17px; }
+footer nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 6px; }
+footer a { padding: 0 13px; font-weight: 650; line-height: 44px; text-decoration: none; border-radius: 22px; }
+footer a:hover { text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: 2px; }
+footer p { text-wrap: balance; }
+footer b { font-weight: 750; }
+
+@media (max-width: 760px) {
+  .get { height: 100svh; padding-bottom: 12px; }
+  .get .spot { height: min(72%, 560px); }
+  #want { font-size: 22px; }
+  footer { padding: 4px 14px max(18px, env(safe-area-inset-bottom)); font-size: 16px; }
+  footer a { padding: 0 9px; }
+}

@@ -1,0 +1,33 @@
+/* A day with him. He crosses from side to side on the way down, and the hour is on the wall behind him. */
+.day { padding: 104px 0 6svh; }
+.day > .say { padding: 0 var(--pad); }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: clamp(24px, 5vw, 90px); max-width: 1480px; min-height: 92svh; margin: auto; padding: 0 var(--pad); }
+.row .room { height: min(76svh, 700px); }
+.row .wall { inset: 2% 4% 50%; }
+.row .spot { left: 0; right: 0; bottom: 7%; margin: auto; width: 76%; height: 62%; }
+.talk { display: grid; justify-items: start; gap: clamp(11px, 2.1svh, 20px); max-width: 33em; font-size: clamp(18px, 1.5vw, 23px); }
+.talk h3 { margin-top: .25em; font-size: clamp(33px, min(3.9vw, 7svh), 62px); }
+.talk p { text-wrap: pretty; }
+.talk b { font: 400 1.14em/1 var(--fat); }
+.said { position: relative; isolation: isolate; padding: .82em 1.3em .86em; color: var(--word); font: 400 clamp(21px, 2vw, 31px)/1.2 var(--fat); }
+.talk .said { text-wrap: balance; }
+
+@media (min-width: 761px) {
+  .row:nth-of-type(even) .room { order: 1; }
+  /* what is said to him drifts over to him */
+  .said::before, .said::after { content: ''; position: absolute; border-radius: 50%; background: var(--ink); box-shadow: inset 2px 3px 0 -1px #fff8; }
+  .said::before { left: -25px; top: 56%; width: 17px; height: 17px; }
+  .said::after { left: -43px; top: 78%; width: 10px; height: 10px; }
+  .row:nth-of-type(even) .said::before { left: auto; right: -25px; }
+  .row:nth-of-type(even) .said::after { left: auto; right: -43px; }
+}
+@media (max-width: 760px) {
+  .day { padding-top: 84px; }
+  .row { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 10px; height: 100svh; min-height: 600px; padding: 84px 20px 12px; }
+  .row .room { order: 1; height: 100%; }
+  .row .wall { inset: 0 0 58%; }
+  .row .spot { bottom: 6%; width: 80%; height: 72%; }
+  .talk { justify-items: center; text-align: center; }
+  .talk p { text-wrap: balance; }
+  .talk h3 { font-size: clamp(30px, 8.6vw, 44px); }
+}

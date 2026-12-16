@@ -1,12 +1,11 @@
 // The skin of everything you can press: a closed line of small weights on springs. The edge of a button swells
 // under the pointer, dents when it is pressed, sags when the page is flung, and goes on rippling for a moment.
 import gsap from 'gsap';
-import { useEffect, useId, useRef } from 'react';
 
 const GAP = 13; // pixels between two weights
 const skins = new Set<Skin>();
 
-class Skin {
+export class Skin {
   private n = 0; private w = 0; private h = 0; private still = 0; private awake = false;
   private x = new Float32Array(0); private y = this.x; private nx = this.x; private ny = this.x; private u = this.x; private v = this.x;
   private top: [number, number] = [0, 0]; private low: [number, number] = [0, 0];
@@ -14,7 +13,8 @@ class Skin {
   private ro: ResizeObserver; private host: HTMLElement;
   private paths: SVGPathElement[]; private glints: SVGPathElement[]; private glow: SVGPathElement;
 
-  constructor(svg: SVGSVGElement) {
+  /** `most` is the largest its corners may be, for things that are taller than one line. */
+  constructor(svg: SVGSVGElement, private most = Infinity) {
     this.host = svg.parentElement!;
     this.paths = [...svg.querySelectorAll<SVGPathElement>('.edge')]; this.glints = [...svg.querySelectorAll<SVGPathElement>('.glint')]; this.glow = svg.querySelector<SVGPathElement>('.glow')!;
     this.ro = new ResizeObserver(() => this.lay()); this.ro.observe(this.host);
@@ -31,7 +31,7 @@ class Skin {
   private lay() {
     const w = this.host.offsetWidth, h = this.host.offsetHeight; if (!w || !h || (w === this.w && h === this.h)) return;
     this.w = w; this.h = h;
-    const r = Math.min(w, h) / 2, sx = w - 2 * r, sy = h - 2 * r, q = (Math.PI * r) / 2, sides = [sx, q, sy, q, sx, q, sy, q], all = sides.reduce((a, b) => a + b, 0), n = Math.max(16, Math.round(all / GAP));
+    const r = Math.min(w, h, this.most * 2) / 2, sx = w - 2 * r, sy = h - 2 * r, q = (Math.PI * r) / 2, sides = [sx, q, sy, q, sx, q, sy, q], all = sides.reduce((a, b) => a + b, 0), n = Math.max(16, Math.round(all / GAP));
     const make = () => new Float32Array(n), old = this.n === n ? this.u : null;
     this.n = n; this.x = make(); this.y = make(); this.nx = make(); this.ny = make(); this.u = old ?? make(); this.v = make();
     const turn = (i: number, cx: number, cy: number, a: number) => { this.nx[i] = Math.cos(a); this.ny[i] = Math.sin(a); this.x[i] = cx + r * this.nx[i]; this.y[i] = cy + r * this.ny[i]; };
@@ -64,7 +64,7 @@ class Skin {
   /** The page was flung: the middle hangs back. */
   sag(force: number) { for (let i = 0; i < this.n; i++) this.v[i] += force * this.ny[i] * Math.sin((Math.PI * this.x[i]) / this.w); this.wake(); }
 
-  private wake() { this.still = 0; if (!this.awake && !matchMedia('(prefers-reduced-motion: reduce)').matches) { this.awake = true; gsap.ticker.add(this.step); } }
+  private wake() { this.still = 0; if (this.n && !this.awake && !matchMedia('(prefers-reduced-motion: reduce)').matches) { this.awake = true; gsap.ticker.add(this.step); } }
   private step = (_t: number, ms: number) => {
     const { n, u, v, x, y, nx, ny, ptr } = this, steps = Math.min(5, Math.max(1, Math.round(ms / 8.3))), dt = 1 / 120; let energy = 0;
     for (let s = 0; s < steps; s++) {
@@ -104,20 +104,3 @@ export const jelly = {
   sag(force: number) { for (const s of skins) if (s.element.matches('.nav')) s.sag(force); },
   shake(el: Element | null, force: number) { for (const s of skins) if (s.element === el) s.shake(force); },
 };
-
-/** Put this first inside anything that is positioned, and it gets a skin. */
-export function Goo({ dark = false }: { dark?: boolean }) {
-  const svg = useRef<SVGSVGElement>(null), id = useId();
-  useEffect(() => { const s = new Skin(svg.current!); return () => s.destroy(); }, []);
-  return (
-    <svg ref={svg} className={dark ? 'goo dark' : 'goo'} aria-hidden="true">
-      <defs>
-        <linearGradient id={`${id}g`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" className="s0" /><stop offset=".55" className="s1" /><stop offset="1" className="s2" /></linearGradient>
-        <clipPath id={`${id}c`}><path className="edge" /></clipPath>
-      </defs>
-      <path className="edge flesh" fill={`url(#${id}g)`} />
-      <g clipPath={`url(#${id}c)`}><path className="edge rim wide" /><path className="edge rim" /></g>
-      <path className="glow" /><path className="glint" /><path className="glint" />
-    </svg>
-  );
-}

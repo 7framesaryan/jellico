@@ -1,0 +1,38 @@
+/* The big job. The page stands still here while scrolling moves the story along. */
+.team { height: 330svh; }
+.hold { position: sticky; top: 0; height: 100svh; min-height: 540px; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: center; gap: clamp(20px, 3vw, 56px); max-width: 1480px; margin: auto; padding: 92px var(--pad) 26px; }
+.tale h2 span { display: inline-block; }
+.tale h2 { font-size: clamp(38px, min(5vw, 9.4svh), 74px); margin-bottom: clamp(22px, 4.5svh, 44px); }
+.tale li { position: relative; padding: 9px 0 9px 34px; opacity: .66; transition: opacity .35s; }
+.tale li::before { content: ''; position: absolute; left: 0; top: 15px; width: 18px; height: 18px; border-radius: 50%; background: var(--ink); opacity: .35; transition: .5s var(--boing); }
+.tale li.on { opacity: 1; }
+.tale li.on::before { background: var(--jelly); opacity: 1; scale: 1.25; }
+.tale h3 { font-size: clamp(24px, 2.1vw, 31px); line-height: 1.15; }
+.tale li > div { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .5s cubic-bezier(.2, .8, .3, 1); }
+.tale li.on > div { grid-template-rows: 1fr; }
+.tale li p { text-wrap: pretty; overflow: hidden; min-height: 0; max-width: 25em; font-size: clamp(18px, 1.45vw, 21px); }
+.team .spot { inset: 0; margin: auto; width: min(44%, 43svh); height: min(44%, 43svh); }
+.team .mate { width: min(26%, 25svh); height: 25%; }
+.team .mate:nth-of-type(2) { left: 1%; top: 3%; } .team .mate:nth-of-type(3) { right: 1%; top: 3%; }
+.team .mate:nth-of-type(4) { left: 1%; bottom: 13%; } .team .mate:nth-of-type(5) { right: 1%; bottom: 13%; }
+
+/* what he is told, and what he says when it is done */
+.bubble { position: absolute; isolation: isolate; left: 50%; bottom: calc(50% + min(22%, 21.5svh) + 50px); translate: -50% 0; padding: 0 34px; font: 400 clamp(21px, 2vw, 30px)/70px var(--fat); white-space: nowrap; color: var(--word); opacity: 0; scale: .2; transform-origin: 50% 160%; transition: scale .3s ease-in, opacity .12s .12s; }
+.bubble.on { opacity: 1; scale: 1; transition: scale .75s var(--boing), opacity .1s; }
+.bubble.his { color: var(--ink); }
+.bubble::before, .bubble::after { content: ''; position: absolute; border-radius: 50%; background: var(--ink); left: 54%; top: calc(100% + 7px); width: 18px; height: 18px; box-shadow: inset 2px 3px 0 -1px #fff8; }
+.bubble::after { left: 51.5%; top: calc(100% + 28px); width: 10px; height: 10px; }
+.bubble.his::before, .bubble.his::after { background: #fff; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--jelly) 34%, transparent); }
+
+@media (max-width: 760px) {
+  .hold { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px; padding: 84px 16px 20px; text-align: center; }
+  .tale { display: contents; }
+  .tale h2 { order: 0; margin: 0; } .hold .room { order: 1; } .tale ol { order: 2; display: grid; min-height: 128px; align-content: start; }
+  .tale li { grid-area: 1 / 1; padding: 0; opacity: 0; } .tale li::before { display: none; }
+  .tale li > div { grid-template-rows: 1fr; } .tale li p { margin: 6px auto 0; text-wrap: balance; }
+  .team .spot { width: 46%; height: 40%; }
+  .bubble { font-size: 21px; line-height: 58px; padding: 0 24px; bottom: calc(50% + min(20%, 23vw) + 42px); }
+  .team .mate { width: 31%; height: 22%; }
+  .team .mate:nth-of-type(2), .team .mate:nth-of-type(3) { top: 2%; } .team .mate:nth-of-type(4), .team .mate:nth-of-type(5) { bottom: 14%; }
+}
+@media (max-width: 380px) { .bubble { font-size: 19px; padding: 0 20px; } }

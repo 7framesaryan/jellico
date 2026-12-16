@@ -1,0 +1,18 @@
+/* The skin of everything that can be pressed: pale jelly, or dark. Goo.tsx draws it, lib/skin.ts makes it wobble. */
+.goo { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: -1; }
+.goo .s0 { stop-color: color-mix(in oklab, var(--jelly) calc(var(--raw) * 84%), color-mix(in oklab, var(--milk) 34%, white)); }
+.goo .s1 { stop-color: color-mix(in oklab, var(--jelly) calc(var(--raw) * 84%), color-mix(in oklab, var(--milk) 58%, white)); }
+.goo .s2 { stop-color: color-mix(in oklab, var(--jelly) calc(var(--raw) * 70%), color-mix(in oklab, var(--milk) 26%, white)); }
+.goo path { stroke-linecap: round; }
+.goo path:not(.flesh) { fill: none; }
+.goo .rim { stroke: var(--jelly); stroke-width: 5; opacity: .34; }
+.goo .rim.wide { stroke-width: 15; opacity: .13; }
+.goo .glint { stroke: #fff; stroke-width: 4.5; }
+.goo .glow { stroke: #fff; stroke-width: 6; opacity: .42; }
+.goo.dark .s0 { stop-color: color-mix(in oklab, var(--ink) 90%, var(--jelly)); }
+.goo.dark .s1 { stop-color: var(--ink); }
+.goo.dark .s2 { stop-color: color-mix(in oklab, var(--ink) 66%, var(--jelly)); }
+.goo.dark .rim { opacity: .6; stroke-width: 4; }
+.goo.dark .rim.wide { opacity: .22; }
+.goo.dark .glint { opacity: .5; stroke-width: 3.5; }
+.goo.dark .glow { stroke: var(--jelly); opacity: .55; stroke-width: 4; }
