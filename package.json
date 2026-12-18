@@ -5,7 +5,7 @@
   "type": "module",
   "description": "The landing page for Jellico, one AI agent made of jelly who turns into whoever you need.",
   "author": "7frames_aryan",
-  "license": "UNLICENSED",
+  "license": "SEE LICENSE IN LICENSE",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
