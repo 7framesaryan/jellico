@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { Analytics } from '@vercel/analytics/react';
 import { NamePlates } from './components/NamePlates';
 import { Nav } from './components/Nav';
 import { JellicoProvider } from './jellico/JellicoProvider';
@@ -14,7 +15,12 @@ import { WhoHeCanBe } from './sections/WhoHeCanBe';
 import { YouStayTheBoss } from './sections/YouStayTheBoss';
 
 export function App() {
-  return <JellicoProvider><Page /></JellicoProvider>;
+  return (
+    <JellicoProvider>
+      <Page />
+      <Analytics />
+    </JellicoProvider>
+  );
 }
 
 function Page() {
