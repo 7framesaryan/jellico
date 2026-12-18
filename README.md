@@ -1,7 +1,7 @@
 # Jellico
 
 A landing page for one AI agent made of jelly, who turns into whoever you need. A concept design.
-© 2026 7frames_aryan. All rights reserved. The code is public to look at and learn from only: no commercial use, no copying, no reuse. See [LICENSE](LICENSE).
+© 2026 7frames_aryan. Free to learn from, remake and build on, with credit. Not for commercial use. See [LICENSE](LICENSE).
 
     npm install
     npm run dev      # http://localhost:5173

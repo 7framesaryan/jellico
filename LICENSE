@@ -1,16 +1,26 @@
 Jellico
-Copyright (c) 2026 Aryan Rana (7frames_aryan). All rights reserved.
+Copyright (c) 2026 Aryan Rana (7frames_aryan). All rights reserved, except as allowed below.
 
-This repository is public so people can look at how Jellico is made and learn from it.
-That is all it allows. Nothing here is open source, and no other right is given.
+This repository is public so people can learn from Jellico and build on it, for free.
+You can take it apart, remake it and use pieces of it. You just can't make money with it.
 
-WHAT YOU MAY DO
-- Read the code.
-- Run it on your own computer, for yourself, to study how it works.
+WHAT YOU MAY DO, as long as it is not commercial and you give credit
+- Read the code and run it on your own computer.
+- Use parts of it (code, shaders, animation ideas, techniques) in your own projects.
+- Make remakes, ports to other tools or frameworks, and "inspired by" versions.
+- Share those projects publicly, including their code.
+
+THE CONDITIONS FOR ALL OF THE ABOVE
+1. Give credit. Anything that uses or is based on this work must say so where people will
+   see it (the page, the README, or the video or post description), for example:
+       Based on Jellico by Aryan Rana (7frames_aryan): https://github.com/7framesaryan/jellico
+2. Keep it non-commercial. See below.
+3. Pass the same terms on. Anything you share that uses or is based on this work must be
+   shared under these same terms: free, credited and non-commercial.
 
 WHAT YOU MAY NOT DO, without written permission from the author
-1. No commercial use. You may not use this work, or any part of it, in or for anything that
-   earns money or serves a business. That includes:
+1. No commercial use. You may not use this work, any part of it, or anything based on it,
+   in or for anything that earns money or serves a business. That includes:
    - selling it, or selling anything made from it (templates, themes, kits, components,
      courses, tutorials, assets);
    - using it for clients, freelance work, agency work or a company's product, website,
@@ -18,24 +28,20 @@ WHAT YOU MAY NOT DO, without written permission from the author
    - putting it in a site, app, video, stream or account that earns from ads, sponsors,
      subscriptions, donations, affiliate links or sales;
    - using it to promote, pitch or advertise a product, service or business.
-2. No copying or redistribution. You may not copy, publish, host, deploy, re-upload or share
-   this site, or any part of its code, design, words, pictures or animation, anywhere else,
-   whether for free or for money.
-3. No derivatives. You may not make and share anything based on this work, including changed
-   versions, remakes, ports to other tools or "inspired by" copies that reuse its code or design.
-4. No use of the name or character. You may not use the name "Jellico" or the jelly character
-   for any product, page, account, brand or business.
-5. No passing it off. You may not present this work, or anything made from it, as your own,
+2. No straight re-uploads. You may not publish or host this site as it is, or with only
+   small changes, as if it were a separate project. Remakes must be your own build.
+3. No use of the name. You may not call your project "Jellico", or use the name or the
+   logo for any product, page, account, brand or business, or suggest it is the official
+   one or that the author made or endorses it.
+4. No passing it off. You may not present this work, or the parts you used, as your own,
    in a portfolio or anywhere else.
-6. No AI training. You may not use this work to train, tune or test machine-learning models.
+5. No AI training. You may not use this work to train, tune or test machine-learning models.
 
-Forking on GitHub is allowed only because GitHub's terms require it. A fork gives you no
-other right: everything above still applies to every fork and every copy.
-
-Breaking any of these terms ends any permission you had, and the author may take action to
+Breaking any of these terms ends the permissions above, and the author may take action to
 stop it and to recover any money made from it.
 
 The fonts (Bagel Fat One, Figtree) and the libraries in package.json are not covered by this
 notice: each keeps its own license.
 
-To ask for permission, including for commercial use, write to aryanrana762@gmail.com.
+To ask for anything this does not allow, including commercial use, write to
+aryanrana762@gmail.com.
